@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose an improvement for someone using Runwatch.
+body:
+  - type: markdown
+    attributes:
+      value: Please use fictional examples and remove private details.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a task and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Give an example of how you would use the change.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What have you tried so far?
+      description: Include any workarounds or alternatives you considered.

@@ -1,0 +1,45 @@
+name: Bug report
+description: Tell us what broke or which numbers looked wrong.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use synthetic data. Remove tokens, URLs and private repository names.
+        For sensitive reports, follow the [security policy](https://github.com/Affanmir/Runwatch/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Runwatch version or commit
+      placeholder: Release tag, commit or image digest
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How are you running Runwatch?
+      options:
+        - Docker Compose demo
+        - Docker with GitHub data
+        - Native Go process
+        - Helm on Kubernetes
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the screen, filter settings and time range if relevant.
+      placeholder: |
+        1. Open the demo dashboard.
+        2. Select a repository and a time range.
+        3. Compare the chart with the workflow list.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: For a metric, include the observed and expected values with units.
+    validations:
+      required: true

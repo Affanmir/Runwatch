@@ -1,0 +1,51 @@
+name: Project site
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Publish Runwatch]
+    branches: [main]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - docs/images/**
+      - .github/workflows/pages.yml
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.17.3
+      - name: Assemble static site and chart index from published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp docs/images/overview.jpg site/
+          mkdir -p site/charts
+          gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/tags"
+          while read -r tag; do
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            gh release download "$tag" -p "runwatch-${tag#v}.tgz" --dir site/charts
+          done < "$RUNNER_TEMP/tags"
+          helm repo index site/charts --url https://affanmir.github.io/Runwatch/charts
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deploy
