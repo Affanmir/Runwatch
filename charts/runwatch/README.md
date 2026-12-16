@@ -10,7 +10,7 @@ Prepare the following Secrets outside Helm. Use independent random passwords of 
 
 | Value naming the Secret | Required keys |
 | --- | --- |
-| `existingSecret` | `postgres-password` and `admin-password`. Add `postgres-ca` with a PEM CA bundle when `databaseCA` is true. |
+| `existingSecret` | `postgres-password` plus `admin-password` for the default Basic login. Add `postgres-ca` with a PEM CA bundle when `databaseCA` is true. |
 | `existingSecret` in app mode | Also supply numeric `app-id` and `installation-id` and an RSA PEM `app-key`. Grant the GitHub App Actions read access on just the selected repositories. |
 | `metricsSecret` | Optional separate Secret containing `metrics-password` for access to `/metrics`. Required for managed scraping. |
 | `webhookSecret` | Optional `targets` JSON map of destination aliases to approved HTTPS webhook URLs. Setting this allows real deliveries from configured rules. |
@@ -32,17 +32,36 @@ databaseURL: "postgresql://runwatch@db.example.org:5432/runwatch?sslmode=verify-
 
 App mode accepts up to ten repositories on one installation. GitHub status polling defaults to enabled. Set `githubStatusEnabled: false` to disable it. For ARC, list trusted, distinct controller and listener metrics endpoints in `arcMetricsUrls`. Leave this list empty to use only GitHub observations.
 
+## Optional Google IAP sign-in
+
+Use a digest-pinned Runwatch 1.1.0 or newer image. Configure Google Identity-Aware Proxy (IAP) on the global HTTPS load balancer backend, grant access to the intended users, and restrict ingress to the load balancer and approved scrapers. Allow outbound HTTPS to `www.gstatic.com` for signing keys. The chart does not create the load balancer or grant Google permissions.
+
+Add these values to enable sign-in through IAP. Replace the sample numbers with the [signed header audience](https://cloud.google.com/iap/docs/signed-headers-howto) for your project and backend service.
+
+```yaml
+iap:
+  enabled: true
+  audience: "/projects/123456789012/global/backendServices/1234567890123456789"
+  adminEmails: []
+```
+
+An empty list gives every authorized IAP user read-only dashboard access. To grant alert administration, add individual email addresses to `iap.adminEmails`, for example `["ops@example.org"]`. Matching is case-insensitive. Each administrator also needs access through IAP.
+
+Runwatch validates the IAP assertion and the chart omits the dashboard password mount. Keep the separate metrics credential for scrapers. To switch back to Basic login, restore `admin-password` in the existing Secret before disabling IAP mode.
+
 ## Verify
 
 From the repository root, run `bash charts/check.sh` with Helm and Mike Farah yq v4. It tests synthetic values and needs no cluster. Preview your own values with `helm template runwatch charts/runwatch -f values.local.yaml`.
 
-After installation, forward the deployment port to loopback and open the dashboard at http://127.0.0.1:17891 with the admin password.
+For IAP, open the HTTPS dashboard through the load balancer. Verify that Google sign-in opens the dashboard without a second password prompt and that a viewer cannot access alert administration. A direct port-forward lacks the signed assertion and should be denied.
+
+For the default Basic login, forward the deployment port to loopback and open the dashboard at http://127.0.0.1:17891 with the admin password.
 
 ```sh
 kubectl port-forward deployment/runwatch 17891:17891
 ```
 
-The deployment name follows the Helm release name. Check `/livez` for HTTP availability and `/readyz` for a successful poll and database access. Set `service.enabled: true` for an internal ClusterIP on 17891. The app uses HTTP Basic authentication. Use a trusted network and terminate TLS before allowing remote dashboard access.
+The deployment name follows the Helm release name. Check `/livez` for HTTP availability and `/readyz` for a successful poll and database access. Set `service.enabled: true` for an internal ClusterIP on 17891. Use a trusted network and terminate TLS before allowing remote dashboard access.
 
 ## Optional monitoring
 

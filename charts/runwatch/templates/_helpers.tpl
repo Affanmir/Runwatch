@@ -23,6 +23,22 @@ app.kubernetes.io/name: runwatch
 {{- if not .existingSecret }}
   {{- fail "existingSecret must name a Secret in the release namespace" }}
 {{- end }}
+{{- if not (kindIs "bool" .iap.enabled) }}
+  {{- fail "iap.enabled must be a boolean" }}
+{{- end }}
+{{- if .iap.enabled }}
+  {{- if not (regexMatch "^/projects/[1-9][0-9]*/global/backendServices/[1-9][0-9]*$" .iap.audience) }}
+    {{- fail "iap.audience must identify the numeric project and global backend service" }}
+  {{- end }}
+  {{- if not (kindIs "slice" .iap.adminEmails) }}
+    {{- fail "iap.adminEmails must be a list" }}
+  {{- end }}
+  {{- range .iap.adminEmails }}
+    {{- if not (regexMatch "^[a-zA-Z0-9_+%-]+([.][a-zA-Z0-9_+%-]+)*@[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*([.][a-zA-Z0-9]+(-[a-zA-Z0-9]+)*)+$" .) }}
+      {{- fail "iap.adminEmails must contain individual email addresses" }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 {{- if or (not (regexMatch "^postgres(ql)?://([a-zA-Z0-9_.-]+@)?[a-zA-Z0-9_.-]+(:[0-9]+)?/[^@?# ]+([?].*)?$" .databaseURL)) (regexMatch "(?i)[?&]password=" .databaseURL) }}
   {{- fail "databaseURL must be a password-free PostgreSQL URI with a database name" }}
 {{- end }}

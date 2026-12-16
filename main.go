@@ -24,7 +24,7 @@ import (
 //go:embed web/dist
 var dist embed.FS
 
-func (a *app) handler(password string) http.Handler {
+func (a *app) handler(auth dashboardAuth) http.Handler {
 	mux := http.NewServeMux()
 	assets, _ := fs.Sub(dist, "web/dist")
 	mux.Handle("GET /", http.FileServer(http.FS(assets)))
@@ -74,7 +74,7 @@ func (a *app) handler(password string) http.Handler {
 		}
 	})
 	registerAlerts(mux, a.db)
-	return protect(mux, password)
+	return protect(mux, auth)
 }
 
 func authorized(r *http.Request, password, reader string) bool {
@@ -89,8 +89,7 @@ func authorized(r *http.Request, password, reader string) bool {
 		len(reader) >= 16 && subtle.ConstantTimeCompare([]byte(reader), []byte(pass)) == 1
 }
 
-func protect(mux http.Handler, password string) http.Handler {
-	reader := fileValue("METRICS_PASSWORD_FILE")
+func protect(mux http.Handler, auth dashboardAuth) http.Handler {
 	local := regexp.MustCompile(`^(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$`)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -105,13 +104,23 @@ func protect(mux http.Handler, password string) http.Handler {
 			mux.ServeHTTP(w, r)
 			return
 		}
-		if password != "" {
-			if !authorized(r, password, reader) {
+		switch {
+		case auth.verifier != nil:
+			if !auth.allowIAP(w, r) {
+				http.Error(
+					w,
+					"Runwatch access denied. Open the dashboard through Google IAP with an authorized account.",
+					http.StatusForbidden,
+				)
+				return
+			}
+		case auth.password != "":
+			if !authorized(r, auth.password, auth.reader) {
 				w.Header().Set("WWW-Authenticate", `Basic realm="Runwatch"`)
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-		} else if !local.MatchString(r.Host) {
+		case !local.MatchString(r.Host):
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -176,13 +185,13 @@ func serve() error {
 	if err = a.load(ctx); err != nil {
 		return errors.New("cannot load database history")
 	}
-	address, password, err := serverConfig()
+	address, auth, err := serverConfig()
 	if err != nil {
 		return err
 	}
 	server := &http.Server{
 		Addr:              address,
-		Handler:           a.handler(password),
+		Handler:           a.handler(auth),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      20 * time.Second,
 		ReadTimeout:       10 * time.Second,
@@ -231,28 +240,40 @@ func validateConfig(repos []string) error {
 	return nil
 }
 
-func serverConfig() (string, string, error) {
+func serverConfig() (string, dashboardAuth, error) {
+	address := "127.0.0.1:17891"
+	container := os.Getenv("CONTAINER") == enabledValue
+	if container {
+		address = ":17891"
+	}
+	reader := fileValue("METRICS_PASSWORD_FILE")
+	switch os.Getenv("DASHBOARD_AUTH") {
+	case "iap":
+		auth, err := iapConfig(reader)
+		return address, auth, err
+	case "", "basic":
+		if os.Getenv("IAP_AUDIENCE") != "" || os.Getenv("IAP_ADMIN_EMAILS") != "" {
+			return "", dashboardAuth{}, errors.New("IAP settings require DASHBOARD_AUTH=iap")
+		}
+	default:
+		return "", dashboardAuth{}, errors.New("invalid DASHBOARD_AUTH")
+	}
 	password := fileValue("ADMIN_PASSWORD_FILE")
 	if os.Getenv("ADMIN_PASSWORD_FILE") == "" {
 		password = os.Getenv("ADMIN_PASSWORD")
 	}
 	if (os.Getenv("ADMIN_PASSWORD_FILE") != "" || password != "") && len(password) < 16 {
-		return "", "", errors.New("admin password must be at least 16 characters")
+		return "", dashboardAuth{}, errors.New("admin password must be at least 16 characters")
 	}
 	if os.Getenv("METRICS_PASSWORD_FILE") != "" {
-		reader := fileValue("METRICS_PASSWORD_FILE")
 		if password == "" || len(reader) < 16 || reader == password {
-			return "", "", errors.New(
+			return "", dashboardAuth{}, errors.New(
 				"metrics access requires distinct admin and reader passwords of at least 16 characters",
 			)
 		}
 	}
-	address := "127.0.0.1:17891"
-	if os.Getenv("CONTAINER") == enabledValue {
-		if len(password) < 16 {
-			return "", "", errors.New("container mode requires an admin password of at least 16 characters")
-		}
-		address = ":17891"
+	if container && len(password) < 16 {
+		return "", dashboardAuth{}, errors.New("container mode requires an admin password of at least 16 characters")
 	}
-	return address, password, nil
+	return address, dashboardAuth{password: password, reader: reader}, nil
 }

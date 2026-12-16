@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity as Pulse,
@@ -28,7 +28,9 @@ import {
 import { Activity } from './Charts';
 import { AlertSettings } from './Settings';
 import {
-  request,
+  AccessError,
+  loadDashboard,
+  visiblePages,
   result,
   seconds,
   human,
@@ -255,23 +257,39 @@ function MetricHistory({ points, start, end }: { points: Point[]; start: number;
 
 function App() {
   const [raw, setRaw] = useState<Dashboard>(),
-    [error, setError] = useState(''),
+    [error, setError] = useState<Error>(),
     [loading, setLoading] = useState(false);
   const [repo, setRepo] = useState(''),
     [hours, setHours] = useState(24),
     [hash, setHash] = useState(location.hash),
     [open, setOpen] = useState(false);
   const [end, setEnd] = useState(Date.now());
+  const refreshing = useRef(false);
+  const accessLost = useRef(false);
+  const needsLogin = error instanceof AccessError;
+  function onAccessError(e: AccessError) {
+    // A settings request can expire while a dashboard poll is in flight.
+    accessLost.current = true;
+    setRaw(undefined);
+    setError(e);
+    setLoading(false);
+  }
   async function refresh() {
+    if (accessLost.current || refreshing.current) return;
+    refreshing.current = true;
     setLoading(true);
     try {
-      const d = await request<Dashboard>('/api/dashboard');
+      const d = await loadDashboard();
+      if (accessLost.current) return;
       setRaw(d);
-      setError('');
+      setError(undefined);
       setEnd(Date.now());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load dashboard');
+      if (accessLost.current) return;
+      if (e instanceof AccessError) return onAccessError(e);
+      setError(e instanceof Error ? e : new Error('Unable to load dashboard'));
     } finally {
+      refreshing.current = false;
       setLoading(false);
     }
   }
@@ -282,14 +300,16 @@ function App() {
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  useEffect(() => {
+    if (needsLogin) return;
     refresh();
     const id = window.setInterval(refresh, 30000);
-    return () => {
-      window.removeEventListener('hashchange', navigate);
-      window.clearInterval(id);
-    };
-  }, []);
-  const [page, title] = pages.find((p) => '#' + p[0] === hash) ?? pages[0];
+    return () => window.clearInterval(id);
+  }, [needsLogin]);
+  const navigation = visiblePages(pages, raw);
+  const [page, title] = navigation.find((p) => '#' + p[0] === hash) ?? pages[0];
   const start = end - 3600000 * hours;
   const match = (item: { repo: string }) => !repo || repo === item.repo;
   const latest = new Map((raw?.points || []).filter(match).map((p) => [p.repo, p.metrics]));
@@ -320,7 +340,7 @@ function App() {
           Runwatch
         </a>
         <nav>
-          {pages.map(([id, label, Icon], i) => (
+          {navigation.map(([id, label, Icon], i) => (
             <div key={id}>
               {(i === 0 || i === 5) && <h3>{i === 0 ? 'Monitor' : 'Configure'}</h3>}
               <a
@@ -360,7 +380,7 @@ function App() {
           <div className="row">
             <span className="sync">
               <i className={'dot ' + (error || errors.length || stale ? 'amber' : 'success')} />
-              {raw?.mode === 'demo'
+              {needsLogin ? 'Access required' : raw?.mode === 'demo'
                 ? 'Demo data'
                 : error
                   ? 'Offline'
@@ -375,7 +395,7 @@ function App() {
               className="icon"
               aria-label="Refresh dashboard"
               onClick={refresh}
-              disabled={loading}
+              disabled={loading || needsLogin}
             >
               <RefreshCw className={loading ? 'spin' : ''} size={15} />
             </button>
@@ -420,7 +440,18 @@ function App() {
           </div>
           {error && (
             <div role="alert" className="warning">
-              {error} <button onClick={refresh}>Try again</button>
+              {error.message}{' '}
+              {needsLogin ? (
+                <button className="link" onClick={() => location.reload()}>Reload page</button>
+              ) : (
+                <button onClick={refresh} disabled={loading}>Try again</button>
+              )}
+            </div>
+          )}
+          {raw && !raw.canConfigure && (hash === '#rules' || hash === '#destinations') && (
+            <div role="status" className="sampling">
+              <Info size={16} />
+              <span>Read-only access. Only administrators can manage alerts and destinations.</span>
             </div>
           )}
           {errors.map(([name, reason]) => (
@@ -599,7 +630,15 @@ function App() {
               )}
             </section>
           )}
-          {settings && <AlertSettings key={page} rulesPage={page === 'rules'} repos={raw?.repos || []} refreshAt={end} />}
+          {settings && raw?.canConfigure && (
+            <AlertSettings
+              key={page}
+              rulesPage={page === 'rules'}
+              repos={raw.repos}
+              refreshAt={end}
+              onAccessError={onAccessError}
+            />
+          )}
         </div>
       </main>
     </>

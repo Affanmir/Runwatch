@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, Pencil, Plus, Send, Trash2, Webhook, X } from 'lucide-react';
 import {
+  AccessError,
   metricInfo,
   metricLabel,
   metricValue,
@@ -12,7 +13,14 @@ import {
 
 type FormState = { item: Rule | Destination; mode: 'edit' | 'delete' | 'test' };
 
-export function AlertSettings({ rulesPage, repos, refreshAt }: { rulesPage: boolean; repos: string[]; refreshAt: number }) {
+type SettingsProps = {
+  rulesPage: boolean;
+  repos: string[];
+  refreshAt: number;
+  onAccessError: (error: AccessError) => void;
+};
+
+export function AlertSettings({ rulesPage, repos, refreshAt, onAccessError }: SettingsProps) {
   const [data, setData] = useState<Alerts>();
   const [form, setForm] = useState<FormState>();
   const [error, setError] = useState(''),
@@ -20,10 +28,24 @@ export function AlertSettings({ rulesPage, repos, refreshAt }: { rulesPage: bool
   const [busy, setBusy] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const requestNumber = useRef(0);
+  const active = useRef(true);
   const dialog = useRef<HTMLDialogElement>(null);
   const endpoint = rulesPage ? '/api/rules' : '/api/destinations';
   const noun = rulesPage ? 'rule' : 'destination';
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      requestNumber.current++;
+    };
+  }, []);
+  function stopForAccessError(error: AccessError) {
+    active.current = false;
+    requestNumber.current++;
+    onAccessError(error);
+  }
   async function refresh() {
+    if (!active.current) return;
     const current = ++requestNumber.current;
     try {
       const response = await request<Alerts>('/api/alerts');
@@ -37,8 +59,9 @@ export function AlertSettings({ rulesPage, repos, refreshAt }: { rulesPage: bool
         metrics: response.metrics || [],
       });
     } catch (e) {
-      if (current === requestNumber.current)
-        setFetchError(e instanceof Error ? e.message : 'Could not fetch alert settings');
+      if (current !== requestNumber.current) return;
+      if (e instanceof AccessError) return stopForAccessError(e);
+      setFetchError(e instanceof Error ? e.message : 'Could not fetch alert settings');
     }
   }
   useEffect(() => {
@@ -72,7 +95,7 @@ export function AlertSettings({ rulesPage, repos, refreshAt }: { rulesPage: bool
     );
   }
   async function submit() {
-    if (!form || busy) return;
+    if (!active.current || !form || busy) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -81,6 +104,7 @@ export function AlertSettings({ rulesPage, repos, refreshAt }: { rulesPage: bool
       if (mode === 'delete') await request(endpoint + '/' + item.id, 'DELETE');
       else if (mode === 'test') await request(endpoint + '/' + item.id + '/test', 'POST');
       else await request(endpoint, 'POST', item);
+      if (!active.current) return;
       close();
       setNotice(
         mode === 'test'
@@ -88,11 +112,12 @@ export function AlertSettings({ rulesPage, repos, refreshAt }: { rulesPage: bool
           : (rulesPage ? 'Alert rule' : 'Destination') + (mode === 'delete' ? ' deleted.' : ' saved.'),
       );
     } catch (e) {
+      if (!active.current) return;
+      if (e instanceof AccessError) return stopForAccessError(e);
       setError(e instanceof Error ? e.message : 'Unable to update settings');
-    } finally {
-      await refresh();
-      setBusy(false);
     }
+    await refresh();
+    if (active.current) setBusy(false);
   }
   function actions(item: Rule | Destination) {
     return (
