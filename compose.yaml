@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: runwatch
+      POSTGRES_DB: runwatch
+      POSTGRES_PASSWORD: ${RUNWATCH_DB_PASSWORD:?Set RUNWATCH_DB_PASSWORD}
+    volumes:
+      - history:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "runwatch", "-d", "runwatch"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    networks: [database]
+  dashboard:
+    build: .
+    ports:
+      - "127.0.0.1:${RUNWATCH_PORT:-17891}:17891"
+    environment:
+      DATABASE_URL: postgresql://runwatch@postgres/runwatch?sslmode=disable
+      PGPASSWORD: ${RUNWATCH_DB_PASSWORD:?Set RUNWATCH_DB_PASSWORD}
+      SOURCE: demo
+      ADMIN_PASSWORD: ${RUNWATCH_ADMIN_PASSWORD:?Set RUNWATCH_ADMIN_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [database, default]
+networks:
+  database:
+    internal: true
+volumes:
+  history:

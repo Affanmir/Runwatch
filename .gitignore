@@ -1,0 +1,12 @@
+web/node_modules/
+web/dist/
+.env*
+*.pem
+*.key
+secrets/
+/runwatch
+coverage.out
+.DS_Store
+/runwatch-*.tgz
+*.log
+values.local.yaml

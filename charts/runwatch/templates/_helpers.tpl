@@ -1,0 +1,40 @@
+{{- define "runwatch.labels" -}}
+app.kubernetes.io/instance: {{ .Release.Name | quote }}
+app.kubernetes.io/name: runwatch
+{{- end }}
+
+{{- define "runwatch.validate" -}}
+{{- if not (regexMatch "^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[0-9a-f]{64}$" .image) }}
+  {{- fail "image must be an image reference pinned by sha256 digest" }}
+{{- end }}
+{{- if not (has .source (list "app" "demo")) }}
+  {{- fail "source must be app or demo" }}
+{{- end }}
+{{- if eq .source "app" }}
+  {{- if or (empty .repositories) (gt (len .repositories) 10) (ne (len .repositories) (len (uniq .repositories))) }}
+    {{- fail "app mode requires one to ten distinct repositories" }}
+  {{- end }}
+  {{- range .repositories }}
+    {{- if not (regexMatch "^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$" .) }}
+      {{- fail "repository names must be in owner/name format" }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if not .existingSecret }}
+  {{- fail "existingSecret must name a Secret in the release namespace" }}
+{{- end }}
+{{- if or (not (regexMatch "^postgres(ql)?://([a-zA-Z0-9_.-]+@)?[a-zA-Z0-9_.-]+(:[0-9]+)?/[^@?# ]+([?].*)?$" .databaseURL)) (regexMatch "(?i)[?&]password=" .databaseURL) }}
+  {{- fail "databaseURL must be a password-free PostgreSQL URI with a database name" }}
+{{- end }}
+{{- if and .monitoring.enabled (or (empty .metricsSecret) (eq .metricsSecret .existingSecret)) }}
+  {{- fail "monitoring requires a separate metricsSecret" }}
+{{- end }}
+{{- if and .monitoring.alerts (not .monitoring.enabled) }}
+  {{- fail "monitoring.alerts requires monitoring.enabled" }}
+{{- end }}
+{{- range .arcMetricsUrls }}
+  {{- if not (regexMatch "^https?://[^@?#, ]+$" .) }}
+    {{- fail "ARC endpoints must be HTTP(S) URLs without credentials, queries or fragments" }}
+  {{- end }}
+{{- end }}
+{{- end }}

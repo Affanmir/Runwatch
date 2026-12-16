@@ -1,0 +1,5 @@
+apiVersion: v2
+name: runwatch
+type: application
+description: GitHub Actions runner and workflow monitoring
+version: 0.1.0

@@ -1,0 +1,34 @@
+enabled: false
+# Include the repository and immutable sha256 digest.
+image: ""
+source: app
+repositories: []
+runnerPools: []
+arcMetricsUrls: []
+githubStatusEnabled: true
+
+# Existing Kubernetes Secret names in the release namespace.
+existingSecret: ""
+metricsSecret: ""
+webhookSecret: ""
+
+# PostgreSQL URI without a password. PGPASSWORD comes from existingSecret.
+databaseURL: ""
+databaseCA: false
+
+nodeSelector: {}
+tolerations: []
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 512Mi
+
+service:
+  enabled: false
+
+# Optional Google Cloud Managed Service for Prometheus resources.
+monitoring:
+  enabled: false
+  alerts: false

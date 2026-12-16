@@ -1,0 +1,54 @@
+name: Runwatch CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: runwatch
+          POSTGRES_PASSWORD: ephemeral-${{ github.run_id }}
+          POSTGRES_DB: runwatch_test
+        ports: ['5432/tcp']
+        options: >-
+          --health-cmd "pg_isready -U runwatch -d runwatch_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Test and build the embedded UI
+        working-directory: web
+        run: npm ci && npm test && npm run build
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.11.3
+      - name: Run Go and persistence tests
+        env:
+          RUNWATCH_TEST_DATABASE_URL: postgresql://runwatch@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/runwatch_test?sslmode=disable
+          PGPASSWORD: ephemeral-${{ github.run_id }}
+        run: go vet ./... && go test -race -count=1 -cover ./...
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.17.3
+      - run: bash charts/check.sh
+      - run: helm package charts/runwatch
+      - run: docker build --tag runwatch:ci .

@@ -1,0 +1,17 @@
+# Use with compose.yaml on a separate Compose project from the demo.
+services:
+  dashboard:
+    environment:
+      SOURCE: app
+      GITHUB_APP_ID: ${GITHUB_APP_ID:?Set GITHUB_APP_ID}
+      GITHUB_INSTALLATION_ID: ${GITHUB_INSTALLATION_ID:?Set GITHUB_INSTALLATION_ID}
+      GITHUB_APP_KEY_FILE: /run/secrets/app_key
+      REPOSITORIES: ${REPOSITORIES:?Set REPOSITORIES}
+      RUNNER_POOLS: ${RUNNER_POOLS:-}
+      GITHUB_STATUS_ENABLED: "true"
+      ARC_METRICS_URLS: ${ARC_METRICS_URLS:-}
+    secrets:
+      - app_key
+secrets:
+  app_key:
+    file: ${GITHUB_APP_KEY_FILE:?Set GITHUB_APP_KEY_FILE}

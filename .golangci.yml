@@ -1,0 +1,46 @@
+version: "2"
+formatters:
+  enable: [goimports, golines]
+  settings:
+    golines:
+      max-len: 120
+linters:
+  enable:
+    - bodyclose
+    - copyloopvar
+    - cyclop
+    - durationcheck
+    - errcheck
+    - errorlint
+    - funlen
+    - gocognit
+    - goconst
+    - gocritic
+    - govet
+    - ineffassign
+    - makezero
+    - nilerr
+    - noctx
+    - nolintlint
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unused
+    - whitespace
+  settings:
+    cyclop:
+      max-complexity: 65
+      package-average: 12
+    funlen:
+      lines: 120
+      statements: 60
+    gocognit:
+      min-complexity: 30
+    errcheck:
+      check-type-assertions: true
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: '_test\.go'
+        linters: [bodyclose, errcheck, funlen, gocognit, goconst, gocritic, noctx]

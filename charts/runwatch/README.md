@@ -1,0 +1,51 @@
+# Runwatch Helm chart
+
+The default release renders one disabled marker ConfigMap. Enable it to run a single replica with a Recreate upgrade strategy. The chart expects a pre-existing PostgreSQL database and Kubernetes Secrets in the release namespace. It creates no database, secret controller or public endpoint.
+
+## Prepare the release
+
+Build and verify a Runwatch image and use its full reference with a lowercase SHA-256 digest. Create a database and a role with permission to create tables and indexes in its schema. For a trial choose a separate database and set `source: demo`. Demo uses synthetic workflow data and omits GitHub, ARC and webhook integration.
+
+Prepare the following Secrets outside Helm. Use independent random passwords of at least 16 characters without trailing whitespace for dashboard and metrics access. Restart the deployment after rotation.
+
+| Value naming the Secret | Required keys |
+| --- | --- |
+| `existingSecret` | `postgres-password` and `admin-password`. Add `postgres-ca` with a PEM CA bundle when `databaseCA` is true. |
+| `existingSecret` in app mode | Also supply numeric `app-id` and `installation-id` and an RSA PEM `app-key`. Grant the GitHub App Actions read access on just the selected repositories. |
+| `metricsSecret` | Optional separate Secret containing `metrics-password` for access to `/metrics`. Required for managed scraping. |
+| `webhookSecret` | Optional `targets` JSON map of destination aliases to approved HTTPS webhook URLs. Setting this allows real deliveries from configured rules. |
+
+Example values for a real installation follow. Replace the image placeholder, server and repository. Keep the database URI password-free. The chart sets `PGPASSWORD` separately.
+
+```yaml
+enabled: true
+image: "registry.example.org/observability/runwatch@sha256:<verified-digest>"
+source: app
+repositories:
+  - example/backend
+runnerPools:
+  - linux
+existingSecret: runwatch-access
+databaseCA: true
+databaseURL: "postgresql://runwatch@db.example.org:5432/runwatch?sslmode=verify-full&sslrootcert=/var/run/runwatch/postgres-ca"
+```
+
+App mode accepts up to ten repositories on one installation. GitHub status polling defaults to enabled. Set `githubStatusEnabled: false` to disable it. For ARC, list trusted, distinct controller and listener metrics endpoints in `arcMetricsUrls`. Leave this list empty to use only GitHub observations.
+
+## Verify
+
+From the repository root, run `bash charts/check.sh` with Helm and Mike Farah yq v4. It tests synthetic values and needs no cluster. Preview your own values with `helm template runwatch charts/runwatch -f values.local.yaml`.
+
+After installation, forward the deployment port to loopback and open the dashboard at http://127.0.0.1:17891 with the admin password.
+
+```sh
+kubectl port-forward deployment/runwatch 17891:17891
+```
+
+The deployment name follows the Helm release name. Check `/livez` for HTTP availability and `/readyz` for a successful poll and database access. Set `service.enabled: true` for an internal ClusterIP on 17891. The app uses HTTP Basic authentication. Use a trusted network and terminate TLS before allowing remote dashboard access.
+
+## Optional monitoring
+
+With Google Cloud Managed Service for Prometheus installed, set `monitoring.enabled: true` and configure a separate `metricsSecret`. The PodMonitoring resource uses the `metrics` user and reads only the scraper password. Verify the collector can read that Secret, internal HTTP scraping is permitted and the reported job matches the release name. Set `monitoring.alerts: true` to render optional Rules for data gaps, unfinished history and workflow health. Check the existing alert routing before enabling. The chart installs no receiver.
+
+Disable the release to remove the workload and chart-managed monitoring resources on the next Helm upgrade. The existing Secrets and database remain.

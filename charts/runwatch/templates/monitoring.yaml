@@ -1,0 +1,62 @@
+{{- if and .Values.enabled .Values.monitoring.enabled }}
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "runwatch.labels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      interval: 1m
+      path: /metrics
+      basicAuth:
+        username: metrics
+        password:
+          secret:
+            name: {{ .Values.metricsSecret | quote }}
+            key: metrics-password
+{{- if .Values.monitoring.alerts }}
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: Rules
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  groups:
+    - name: runwatch
+      interval: 1m
+      rules:
+        - alert: RunwatchMissingData
+          expr: |
+            runwatch_stale{job="{{ .Release.Name }}"} == 1
+            or runwatch_gaps{job="{{ .Release.Name }}"} > 0
+            or time() - runwatch_observed_timestamp_seconds{job="{{ .Release.Name }}"} > 360
+            or absent(runwatch_observed_timestamp_seconds{job="{{ .Release.Name }}"})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Runwatch is missing recent workflow data
+        - alert: RunwatchIncompleteHistory
+          expr: |
+            runwatch_count_drift{job="{{ .Release.Name }}"} > 0
+            or runwatch_backfill{job="{{ .Release.Name }}"} > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Runwatch history remains incomplete
+        - alert: RunwatchWorkflowHealth
+          expr: |
+            max by (repository) (
+              {job="{{ .Release.Name }}", __name__=~"runwatch_(stuck|long_wait|backlog|queue_growth|regressions|failed|failed_workflow|incomplete)"} > 0
+            ) and on (repository) (runwatch_stale{job="{{ .Release.Name }}"} == 0)
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Check the Runwatch dashboard for queue, duration or failure details
+{{- end }}
+{{- end }}

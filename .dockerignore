@@ -1,0 +1,11 @@
+**
+!*.go
+!go.mod
+!go.sum
+!web/
+!web/package*.json
+!web/tsconfig.json
+!web/index.html
+!web/src/**
+!web/tests/**
+!web/public/**

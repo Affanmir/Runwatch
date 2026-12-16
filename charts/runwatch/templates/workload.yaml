@@ -1,0 +1,144 @@
+{{- if not .Values.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-disabled
+data:
+  enabled: "false"
+{{- else }}
+{{- include "runwatch.validate" .Values }}
+{{- $app := eq .Values.source "app" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "runwatch.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "runwatch.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "runwatch.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runwatch
+          image: {{ .Values.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 17891
+          livenessProbe:
+            httpGet:
+              port: http
+              path: /livez
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              port: http
+              path: /readyz
+            timeoutSeconds: 3
+          env:
+            - name: CONTAINER
+              value: "true"
+            - name: SOURCE
+              value: {{ .Values.source | quote }}
+            - name: DATABASE_URL
+              value: {{ .Values.databaseURL | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: postgres-password
+            - name: ADMIN_PASSWORD_FILE
+              value: /var/run/runwatch/admin-password
+            {{- if $app }}
+            - name: GITHUB_APP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: app-id
+            - name: GITHUB_INSTALLATION_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: installation-id
+            - name: GITHUB_APP_KEY_FILE
+              value: /var/run/runwatch/app-key
+            - name: REPOSITORIES
+              value: {{ join "," .Values.repositories | quote }}
+            - name: RUNNER_POOLS
+              value: {{ join "," .Values.runnerPools | quote }}
+            - name: ARC_METRICS_URLS
+              value: {{ join "," .Values.arcMetricsUrls | quote }}
+            - name: GITHUB_STATUS_ENABLED
+              value: {{ .Values.githubStatusEnabled | quote }}
+            {{- with .Values.webhookSecret }}
+            - name: WEBHOOK_TARGETS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: targets
+            {{- end }}
+            {{- end }}
+            {{- if .Values.metricsSecret }}
+            - name: METRICS_PASSWORD_FILE
+              value: /var/run/runwatch/metrics-password
+            {{- end }}
+          volumeMounts:
+            - name: files
+              mountPath: /var/run/runwatch
+              readOnly: true
+      volumes:
+        - name: files
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: {{ .Values.existingSecret | quote }}
+                  items:
+                    - key: admin-password
+                      path: admin-password
+                    {{- if $app }}
+                    - key: app-key
+                      path: app-key
+                    {{- end }}
+                    {{- if .Values.databaseCA }}
+                    - key: postgres-ca
+                      path: postgres-ca
+                    {{- end }}
+              {{- with .Values.metricsSecret }}
+              - secret:
+                  name: {{ . | quote }}
+                  items:
+                    - key: metrics-password
+                      path: metrics-password
+              {{- end }}
+{{- end }}
