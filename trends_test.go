@@ -168,7 +168,11 @@ func TestTrendPersistence(t *testing.T) {
 	if !d.Current.Complete || !d.Previous.Complete || d.Current.Pass != nil {
 		t.Fatal("idle period must have coverage but no data")
 	}
-	if _, err := db.Exec(ctx, `UPDATE runwatch_observations SET metrics='{"stale":1}' WHERE repo='example/idle' AND observed_at BETWEEN $1::timestamptz-interval '30 minutes' AND $1::timestamptz-interval '20 minutes'`, now); err != nil {
+	if _, err := db.Exec(
+		ctx,
+		`UPDATE runwatch_observations SET metrics='{"stale":1}' WHERE repo='example/idle' AND observed_at BETWEEN $1::timestamptz-interval '30 minutes' AND $1::timestamptz-interval '20 minutes'`,
+		now,
+	); err != nil {
 		t.Fatal(err)
 	}
 	d = read(a.repos, 1)

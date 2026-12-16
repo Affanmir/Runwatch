@@ -28,7 +28,12 @@ func TestHistoryScanKeepsLiveStateAndFillsPendingJobs(t *testing.T) {
 		}
 	}
 	live := record{Run: runAt(9, time.Hour), Jobs: []job{}}
-	if err := persist(ctx, db, point{Repo: repo, At: at, Metrics: map[string]float64{"stale": 0}}, map[int64]record{9: live}); err != nil {
+	if err := persist(
+		ctx,
+		db,
+		point{Repo: repo, At: at, Metrics: map[string]float64{"stale": 0}},
+		map[int64]record{9: live},
+	); err != nil {
 		t.Fatal(err)
 	}
 	active := runAt(7, 48*time.Hour)
@@ -75,7 +80,8 @@ func TestHistoryScanKeepsLiveStateAndFillsPendingJobs(t *testing.T) {
 	advance(2, at)
 	advance(2, at.Add(interval))
 	var watermark time.Time
-	if err := db.QueryRow(ctx, "SELECT through_at FROM runwatch_history WHERE repo=$1", repo).Scan(&watermark); err != nil ||
+	if err := db.QueryRow(ctx, "SELECT through_at FROM runwatch_history WHERE repo=$1", repo).
+		Scan(&watermark); err != nil ||
 		!watermark.Equal(at) {
 		t.Fatalf("coverage %v, err %v", watermark, err)
 	}
@@ -108,7 +114,8 @@ func TestHistoryScanKeepsLiveStateAndFillsPendingJobs(t *testing.T) {
 	// Rescanning after a restart must not clobber complete job lists.
 	scan = historyScan{}
 	advance(1, at.Add(interval))
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM runwatch_attempts WHERE payload->'Jobs'='null'::jsonb`).Scan(&count); err != nil ||
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM runwatch_attempts WHERE payload->'Jobs'='null'::jsonb`).
+		Scan(&count); err != nil ||
 		count != 3 {
 		t.Fatal("rescan changed pending count", count, err)
 	}
@@ -192,7 +199,12 @@ func TestArchiveRepairsMissedCompletions(t *testing.T) {
 	incomplete := active
 	incomplete.Run = r.Run
 	incomplete.Run.ID = 2
-	if err := persist(ctx, db, point{old, repo, map[string]float64{}}, map[int64]record{1: active, 2: incomplete}); err != nil {
+	if err := persist(
+		ctx,
+		db,
+		point{old, repo, map[string]float64{}},
+		map[int64]record{1: active, 2: incomplete},
+	); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
