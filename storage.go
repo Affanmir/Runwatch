@@ -31,7 +31,8 @@ func migrate(ctx context.Context, db *pgxpool.Pool) error {
  observed_at timestamptz NOT NULL, payload jsonb NOT NULL,
  PRIMARY KEY(repo,run_id,attempt));
  CREATE INDEX IF NOT EXISTS runwatch_attempt_time ON runwatch_attempts(repo,observed_at);
- INSERT INTO runwatch_migrations(version) VALUES(1) ON CONFLICT DO NOTHING;`)
+ CREATE TABLE IF NOT EXISTS runwatch_history(repo text PRIMARY KEY, through_at timestamptz NOT NULL);
+ INSERT INTO runwatch_migrations(version) VALUES(1),(2) ON CONFLICT DO NOTHING;`)
 	if err != nil {
 		return err
 	}
@@ -57,7 +58,9 @@ func persist(ctx context.Context, db *pgxpool.Pool, p point, records map[int64]r
 		// Refresh the timestamp on every active attempt so restart can distinguish
 		// current runs from previously observed, now missing GitHub records.
 		batch.Queue(`INSERT INTO runwatch_attempts AS a VALUES($1,$2,$3,$4,$5)
- ON CONFLICT(repo,run_id,attempt) DO UPDATE SET payload=CASE WHEN excluded.payload->'Jobs'='null'::jsonb THEN jsonb_set(excluded.payload,'{Jobs}',a.payload->'Jobs') ELSE excluded.payload END,observed_at=excluded.observed_at
+ ON CONFLICT(repo,run_id,attempt) DO UPDATE SET payload=CASE WHEN excluded.payload->'Jobs'='null'::jsonb
+ AND a.payload->'Run'->>'Status'=excluded.payload->'Run'->>'Status'
+ THEN jsonb_set(excluded.payload,'{Jobs}',a.payload->'Jobs') ELSE excluded.payload END,observed_at=excluded.observed_at
  WHERE excluded.payload->'Run'->>'Status' <> 'completed' OR a.payload IS DISTINCT FROM excluded.payload
  OR a.observed_at < excluded.observed_at-interval '1 hour'`, p.Repo, id, rec.Run.Attempt, p.At, payload)
 	}
@@ -72,7 +75,8 @@ func persist(ctx context.Context, db *pgxpool.Pool, p point, records map[int64]r
 func restore(ctx context.Context, db *pgxpool.Pool, repo string) (map[int64]record, error) {
 	rows, err := db.Query(ctx, `WITH latest AS (
  SELECT DISTINCT ON(run_id) payload,observed_at FROM runwatch_attempts
- WHERE repo=$1 AND observed_at>now()-interval '24 hours' ORDER BY run_id,attempt DESC
+ WHERE repo=$1 AND observed_at>now()-interval '24 hours' AND NOT (payload ? 'Historical')
+ ORDER BY run_id,attempt DESC
  )
  SELECT payload FROM latest WHERE payload->'Run'->>'Status'='completed'
  OR observed_at=(SELECT max(observed_at) FROM runwatch_observations

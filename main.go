@@ -28,10 +28,14 @@ func (a *app) handler(auth dashboardAuth) http.Handler {
 	mux := http.NewServeMux()
 	assets, _ := fs.Sub(dist, "web/dist")
 	mux.Handle("GET /", http.FileServer(http.FS(assets)))
+	mux.HandleFunc("GET /api/trends", a.trendHandler())
 	mux.HandleFunc("GET /api/dashboard", func(w http.ResponseWriter, r *http.Request) {
 		a.mu.RLock()
 		view := a.view
 		a.mu.RUnlock()
+		if r.URL.Query().Get("view") == "summary" {
+			view.Points = view.latestHealth()
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(view); err != nil {
 			return

@@ -36,7 +36,9 @@ Open [localhost:17891](http://127.0.0.1:17891) as `admin` with your dashboard pa
 | Are runners backed up? | **Runner pools** shows queued jobs, oldest wait and mean execution time. |
 | Which build slowed down? | **Findings** compares the latest five successful timings with the preceding fifteen. |
 | Is a job stuck? | **Workflow runs** filters by repository, status, workflow name or run ID. |
-| Is the data current? | **Metrics** shows coverage gaps, API latency, rate limits and GitHub service health. |
+| Is CI getting better or worse? | **Metrics** charts pass rate, workflow duration, job pickup and runtime over 1 hour to 14 days. Compare any repository with the previous period. |
+
+![Four CI health charts compare the last 14 days of synthetic runs with the previous 14 days](docs/images/metrics.jpg)
 
 ## How it works
 

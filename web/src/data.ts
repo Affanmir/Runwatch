@@ -64,8 +64,14 @@ export type Destination = {
 export type Alerts = { rules: Rule[]; destinations: Destination[]; targets: string[]; metrics: string[] };
 
 export const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+export function percent(value: number) {
+  if (value > 99.9 && value < 100) return '>99.9%';
+  if (value > 0 && value < 0.1) return '<0.1%';
+  return number(value) + '%';
+}
 export function seconds(s: number) {
   if (!Number.isFinite(s) || s < 0) return '—';
+  if (s > 0 && s < 0.001) return '<1ms';
   if (s > 0 && s < 1) return Math.round(s * 1000) + 'ms';
   const v = Math.round(s);
   if (v < 60) return v + 's';
@@ -123,29 +129,9 @@ export function summarise(runs: Run[]) {
   const completed = b.success + b.failed;
   return {
     ...b,
-    rate: completed ? number((100 * b.success) / completed) + '%' : '—',
+    rate: completed ? percent((100 * b.success) / completed) : '—',
     duration: b.measured ? seconds(b.elapsed / b.measured) : '—',
   };
-}
-export function metricBins(points: Point[], metric: string, from: number, to: number) {
-  // Keep gaps visible even when the first sample is well into the selected period.
-  const count = Math.min(48, Math.max(1, Math.ceil((to - from) / 120000)));
-  const width = (to - from) / count;
-  const out = Array.from({ length: count }, (_, i) => ({
-    start: from + i * width,
-    end: from + (i + 1) * width,
-    samples: 0,
-    peak: 0,
-  }));
-  for (const p of points) {
-    const time = Date.parse(p.at);
-    const value = p.metrics[metric];
-    if (!Number.isFinite(time) || !Number.isFinite(value) || time < from || time > to) continue;
-    const b = out[Math.min(count - 1, Math.floor((time - from) / width))];
-    b.samples++;
-    b.peak = Math.max(b.peak, value);
-  }
-  return out;
 }
 export const metricInfo: Record<string, [string, string]> = {
   longest: ['Longest execution', 's'],
@@ -182,13 +168,13 @@ export class AccessError extends Error {
   name = 'AccessError';
 }
 
-async function apiResponse(url: string, method = 'GET', body?: unknown) {
+async function apiResponse(url: string, method = 'GET', body?: unknown, signal?: AbortSignal) {
   const response = await fetch(url, {
     method,
     redirect: 'manual',
     headers: { 'X-Runwatch': '1', 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(15000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
   });
   if (response.status === 403) {
     throw new AccessError('Access denied. Check your account permissions.');
@@ -207,12 +193,12 @@ async function apiResponse(url: string, method = 'GET', body?: unknown) {
   return response;
 }
 
-export async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
-  return (await apiResponse(url, method, body)).json();
+export async function request<T>(url: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  return (await apiResponse(url, method, body, signal)).json();
 }
 
 export async function loadDashboard(): Promise<Dashboard> {
-  const response = await apiResponse('/api/dashboard');
+  const response = await apiResponse('/api/dashboard?view=summary');
   const role = response.headers.get('X-Runwatch-Role');
   // Standalone installations have no role header. The API enforces permissions on every request.
   return { ...(await response.json()), canConfigure: role === null || role === 'admin' };

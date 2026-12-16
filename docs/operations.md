@@ -90,6 +90,19 @@ keys. Keep assertion headers out of logs.
 
 Polls run every two minutes, with a maximum of 40 API requests per repository and 120 across up to ten repositories per poll. Active states are queried separately. Older workflow summaries and attempt jobs fill in over subsequent polls. The dashboard discloses missing details. Bursts, page changes, retries between polls and provider search limits can leave gaps. The latest 24 hours are a rolling sample. Historical timings can change while backfill runs.
 
+## CI health trends
+
+In **Metrics**, choose a repository or all repositories, then select 1 hour, 6 hours, 24 hours, 7 days or 14 days. Each chart compares the selected window with the immediately preceding window of the same length. Select a point or focus the chart and use the arrow keys to see its interval. Gaps are missing samples. A real zero remains visible.
+
+- Pass rate counts observed successful attempts divided by successes plus failures, including timeouts. Changes are in percentage points. Workflow duration measures creation to final update for successful first attempts.
+- Job pickup measures creation to start, which can include preparation time. Runtime measures start to completion. Averages use individual successful jobs with valid timestamps and complete job lists on qualifying attempts.
+- Trends group attempts and their jobs by workflow update time as a proxy for completion. This differs from the live activity view, which groups the latest attempt of each run by creation time. Longer time ranges apply to Metrics only.
+- Comparisons need coverage for every selected repository and at least five measurements in each period. With missing job lists, timing changes are labeled estimates. If more than 5% of attempts lack job details in either period, those changes are hidden. A change describes the workload observed and does not establish a regression for a specific workflow.
+
+On startup and after a polling gap over six minutes, Runwatch uses spare GitHub requests to import up to 28 days of workflow history. Each poll allows up to three older summary pages and ten seconds of import work within the existing request and poll budgets. Job details follow gradually. Busy repositories may take days to fill in. GitHub lists the latest attempt per run. Previous attempts are included when Runwatch observed them live. Deleted runs, moving pages and reruns can limit coverage. Historical imports do not fire alerts.
+
+The read-only `/api/trends?hours=336` endpoint accepts 1, 6, 24, 168 or 336 hours and an optional configured `repo` filter. Responses contain aggregated buckets only. Results are shared until the next poll. The bootstrap migration adds `runwatch_history` to track completed imports. Trend coverage uses PostgreSQL 14 or newer. The demo generates synthetic samples across both windows.
+
 ## Notifications
 
 Rules use a greater-than-or-equal threshold per selected repository. Any repository evaluates independently. A destination is optional. A continuous breach fires once per rule and repository. Failed sends can retry after five minutes. An observed recovery rearms the rule. Partial job coverage cannot resolve existing job alerts based on missing observations.
