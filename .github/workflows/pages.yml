@@ -1,6 +1,10 @@
 name: Project site
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Publish Runwatch]
+    branches: [main]
+    types: [completed]
   push:
     branches: [main]
     paths:
@@ -16,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     environment:
       name: github-pages

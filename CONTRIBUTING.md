@@ -32,3 +32,11 @@ For chart changes, run `bash charts/check.sh` with Helm 3 and Mike Farah's yq v4
 ## Open a pull request
 
 Keep the change focused and explain how another contributor can verify it. Include a regression test for a bug fix where possible. For interface changes, try a narrow screen and an empty result. Use generated workflows in screenshots and a local receiver for delivery tests. Keep private workflow details, tokens and webhook URLs out of commits, issues and logs.
+
+Every change to `main` goes through a pull request. Update your branch, resolve conversations and wait for both `test` and `package`. The test summary reports overall Go statement coverage and coverage of changed Go lines.
+
+## Release checklist for maintainers
+
+1. Update the chart version and app version together in a pull request. Include release notes and test any migration against a disposable database.
+2. After merging, wait for Runwatch CI on the exact main commit. Run **Publish Runwatch** from the Actions tab on `main`.
+3. Verify the release archives and checksums, registry access, and the chart index. A successful release triggers **Project site** to refresh the index. You can rerun that workflow independently if the site update fails.
