@@ -49,6 +49,36 @@ Use Go 1.25.5+ and Node 24+. For database tests set `RUNWATCH_TEST_DATABASE_URL`
 
 By default the native process trusts local users on loopback. Configure `ADMIN_PASSWORD_FILE` or `ADMIN_PASSWORD` (minimum 16 characters) to require HTTP Basic credentials. Container mode requires authentication. Keep it private and use TLS if serving beyond localhost. Write requests require the same origin and the Runwatch request header used by the UI. Only the health probes are public when a password is set. Optionally mount a separate password of at least 16 characters via `METRICS_PASSWORD_FILE` for read-only access to `/metrics`. Restart after rotating either password.
 
+## Google IAP single sign-on
+
+Use this mode behind a global Google Cloud HTTPS load balancer with IAP enabled.
+Grant the intended users IAP access and restrict direct traffic to the backend.
+For Helm, see the [chart settings](../charts/runwatch/README.md). For a native or
+container installation, set these environment variables.
+
+```sh
+export DASHBOARD_AUTH=iap
+export IAP_AUDIENCE=/projects/123456789/global/backendServices/987654321
+export IAP_ADMIN_EMAILS=ops@example.org
+```
+
+Use the numeric project number and backend service ID from the
+[IAP signed header settings](https://cloud.google.com/iap/docs/signed-headers-howto).
+Update the audience if the backend is recreated. Remove both dashboard password
+settings in this mode. Allow HTTPS to `www.gstatic.com` for Google's rotating public keys.
+Runwatch verifies the signature, issuer, audience, subject and validity period on every dashboard request.
+
+Users admitted by IAP can view the dashboard. Only individual addresses in
+`IAP_ADMIN_EMAILS` can view or change alert settings and test deliveries.
+Leave it empty for a read-only deployment. Existing alert evaluations continue.
+Prometheus still uses its own `METRICS_PASSWORD_FILE` on the internal service.
+Without that credential the metrics endpoint is closed in IAP mode.
+
+Open the HTTPS dashboard and confirm a single Google sign-in. An expired session
+stops automatic polling and offers a manual reload. A persistent 403 warrants
+checking IAP access, backend ID, clock synchronization and outbound access to Google
+keys. Keep assertion headers out of logs.
+
 ## What the dashboard measures
 
 - **Workflow activity** groups runs by creation time. Canceled, neutral and skipped outcomes do not count toward success rate. Mean successful first-attempt duration uses the last update as a proxy for completion. Reruns keep their own attempt records and do not extend the original baseline. Downstream release work counts only while GitHub waits for it.

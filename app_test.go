@@ -21,12 +21,12 @@ func TestMetricsReader(t *testing.T) {
 		t.Fatal("accepted shared password")
 	}
 	t.Setenv("ADMIN_PASSWORD", "separate-admin-password")
-	_, admin, err := serverConfig()
+	_, auth, err := serverConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := app{view: emptyView("demo", nil)}
-	h := a.handler(admin)
+	h := a.handler(auth)
 	for _, tc := range []struct {
 		path, password string
 		want           int
@@ -34,7 +34,7 @@ func TestMetricsReader(t *testing.T) {
 		{"/metrics", reader, 200},
 		{"/metrics", "", 401},
 		{"/api/dashboard", reader, 401},
-		{"/api/dashboard", admin, 200},
+		{"/api/dashboard", auth.password, 200},
 		{"/livez", "", 200},
 		{"/readyz", "", 503},
 	} {
@@ -70,7 +70,7 @@ func TestLocalAccess(t *testing.T) {
 			req.Header.Set("X-Runwatch", "1")
 		}
 		w := httptest.NewRecorder()
-		a.handler(test.password).ServeHTTP(w, req)
+		a.handler(dashboardAuth{password: test.password}).ServeHTTP(w, req)
 		if w.Code != test.want {
 			t.Errorf("%s %s got %d", test.method, test.path, w.Code)
 		}
@@ -115,7 +115,7 @@ func TestStoreRestartAndFailedRefresh(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "http://localhost/readyz", nil)
-	b.handler("").ServeHTTP(w, req)
+	b.handler(dashboardAuth{}).ServeHTTP(w, req)
 	if w.Code != 503 {
 		t.Fatalf("unhealthy collector returned %d", w.Code)
 	}
@@ -124,7 +124,7 @@ func TestStoreRestartAndFailedRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = httptest.NewRecorder()
-	restarted.handler("").ServeHTTP(w, req)
+	restarted.handler(dashboardAuth{}).ServeHTTP(w, req)
 	if w.Code != 503 || len(restarted.view.Pools) != 0 || len(restarted.view.Findings) != 0 ||
 		len(restarted.view.Runs) != 65 {
 		t.Fatal("restart masked failed collection or lost history")

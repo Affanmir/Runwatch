@@ -12,6 +12,12 @@ existingSecret: ""
 metricsSecret: ""
 webhookSecret: ""
 
+# Google Identity-Aware Proxy for the dashboard. An empty list grants read-only access.
+iap:
+  enabled: false
+  audience: "" # /projects/<project-number>/global/backendServices/<backend-service-id>
+  adminEmails: []
+
 # PostgreSQL URI without a password. PGPASSWORD comes from existingSecret.
 databaseURL: ""
 databaseCA: false

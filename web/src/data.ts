@@ -32,6 +32,7 @@ export type Finding = {
   baseline: number;
 };
 export type Dashboard = {
+  canConfigure: boolean;
   mode: string;
   updated: string;
   repos: string[];
@@ -177,16 +178,49 @@ export function metricLabel(k: string) {
 export function metricValue(k: string, v: number) {
   return metricInfo[k]?.[1] === 's' ? seconds(v) : number(v) + (metricInfo[k]?.[1] || '');
 }
-export async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+export class AccessError extends Error {
+  name = 'AccessError';
+}
+
+async function apiResponse(url: string, method = 'GET', body?: unknown) {
   const response = await fetch(url, {
     method,
-    headers: { 'X-Runwatch': '1', 'Content-Type': 'application/json' },
+    redirect: 'manual',
+    headers: { 'X-Runwatch': '1', 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15000),
   });
+  if (response.status === 403) {
+    throw new AccessError('Access denied. Check your account permissions.');
+  }
+  if (
+    response.type === 'opaqueredirect' ||
+    response.status === 401 ||
+    (response.ok && response.headers.get('Content-Type')?.includes('text/html'))
+  ) {
+    throw new AccessError('Your session may have expired. Reload the page to sign in again.');
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(payload.error || 'Request failed (' + response.status + ')');
   }
-  return response.json();
+  return response;
+}
+
+export async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  return (await apiResponse(url, method, body)).json();
+}
+
+export async function loadDashboard(): Promise<Dashboard> {
+  const response = await apiResponse('/api/dashboard');
+  const role = response.headers.get('X-Runwatch-Role');
+  // Standalone installations have no role header. The API enforces permissions on every request.
+  return { ...(await response.json()), canConfigure: role === null || role === 'admin' };
+}
+
+export function visiblePages<T extends readonly [string, ...unknown[]]>(
+  pages: readonly T[],
+  dashboard?: Dashboard,
+) {
+  return pages.filter(([id]) => dashboard?.canConfigure || (id !== 'rules' && id !== 'destinations'));
 }

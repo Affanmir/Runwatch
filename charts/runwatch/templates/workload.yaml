@@ -8,6 +8,9 @@ data:
 {{- else }}
 {{- include "runwatch.validate" .Values }}
 {{- $app := eq .Values.source "app" }}
+{{- $iap := .Values.iap.enabled }}
+{{- $appFiles := or (not $iap) $app .Values.databaseCA }}
+{{- $files := or $appFiles .Values.metricsSecret }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -77,8 +80,17 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingSecret | quote }}
                   key: postgres-password
+            {{- if $iap }}
+            - name: DASHBOARD_AUTH
+              value: "iap"
+            - name: IAP_AUDIENCE
+              value: {{ .Values.iap.audience | quote }}
+            - name: IAP_ADMIN_EMAILS
+              value: {{ join "," .Values.iap.adminEmails | quote }}
+            {{- else }}
             - name: ADMIN_PASSWORD_FILE
               value: /var/run/runwatch/admin-password
+            {{- end }}
             {{- if $app }}
             - name: GITHUB_APP_ID
               valueFrom:
@@ -112,6 +124,7 @@ spec:
             - name: METRICS_PASSWORD_FILE
               value: /var/run/runwatch/metrics-password
             {{- end }}
+          {{- if $files }}
           volumeMounts:
             - name: files
               mountPath: /var/run/runwatch
@@ -121,11 +134,14 @@ spec:
           projected:
             defaultMode: 0440
             sources:
+              {{- if $appFiles }}
               - secret:
                   name: {{ .Values.existingSecret | quote }}
                   items:
+                    {{- if not $iap }}
                     - key: admin-password
                       path: admin-password
+                    {{- end }}
                     {{- if $app }}
                     - key: app-key
                       path: app-key
@@ -134,6 +150,7 @@ spec:
                     - key: postgres-ca
                       path: postgres-ca
                     {{- end }}
+              {{- end }}
               {{- with .Values.metricsSecret }}
               - secret:
                   name: {{ . | quote }}
@@ -141,4 +158,5 @@ spec:
                     - key: metrics-password
                       path: metrics-password
               {{- end }}
+          {{- end }}
 {{- end }}
