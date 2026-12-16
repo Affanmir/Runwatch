@@ -113,5 +113,6 @@ func (auth dashboardAuth) allowIAP(w http.ResponseWriter, r *http.Request) bool 
 		return true
 	}
 	w.Header().Set(roleHeader, "viewer")
-	return read && (r.URL.Path == "/" || r.URL.Path == "/api/dashboard" || strings.HasPrefix(r.URL.Path, "/assets/"))
+	return read &&
+		(r.URL.Path == "/" || r.URL.Path == "/api/dashboard" || r.URL.Path == "/api/trends" || strings.HasPrefix(r.URL.Path, "/assets/"))
 }

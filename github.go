@@ -143,6 +143,7 @@ type collector struct {
 	records     map[int64]record
 	previous    *report
 	historyPage int
+	archive     historyScan
 }
 
 // Walk older run summaries over several polls without spending the live job budget.
@@ -289,6 +290,9 @@ func (s *collector) poll(ctx context.Context, c *client, now time.Time) (report,
 		next[w.ID] = record{w, jobs}
 	}
 	previous := s.previous
+	if previous != nil && now.Sub(previous.At) > 3*interval {
+		s.archive.rescan = true
+	}
 	if gaps > 0 || previous != nil && (previous.Gaps > 0 || now.Sub(previous.At) > 2*interval) {
 		previous = nil
 	}

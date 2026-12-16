@@ -133,6 +133,9 @@ func TestIAPAccess(t *testing.T) {
 	}{
 		{"GET", "/", viewer, "", "viewer", 200}, {"GET", "/assets/script.js", viewer, "", "viewer", 200},
 		{"GET", "/api/dashboard", viewer, "", "viewer", 200},
+		{"GET", "/api/trends?hours=336", viewer, "", "viewer", 200},
+		{"POST", "/api/trends", viewer, "", "viewer", 403},
+		{"GET", "/api/trends", "", "metrics-reader-test", "", 403},
 		{"GET", "/api/alerts", viewer, "", "viewer", 403},
 		{"POST", "/api/rules", viewer, "", "viewer", 403},
 		{"DELETE", "/api/destinations/1", viewer, "", "viewer", 403},

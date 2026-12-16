@@ -292,45 +292,50 @@ func demoData(at time.Time, index int) map[int64]record {
 	data := map[int64]record{}
 	base := at.Truncate(20 * time.Minute)
 	for i := range 65 {
-		id := base.Unix()/1200 - int64(i)
-		end := base.Add(-time.Duration(i*20+index) * time.Minute)
-		start := end.Add(-time.Duration(75+id%120) * time.Second)
-		created := start.Add(-time.Duration(5+id%25) * time.Second)
-		status, conclusion := statusCompleted, statusSuccess
-		if id%13 == 0 {
-			conclusion = conclusionFailure
-		}
-		if i == 0 {
-			status = statusRunning
-			conclusion = ""
-			end = time.Time{}
-		}
-		data[id] = record{
-			Run: run{
+		rec := demoAttempt(base, index, i)
+		data[rec.Run.ID] = rec
+	}
+	return data
+}
+
+func demoAttempt(base time.Time, index, i int) record {
+	id := base.Unix()/1200 - int64(i)
+	end := base.Add(-time.Duration(i*20+index) * time.Minute)
+	start := end.Add(-time.Duration(75+id%120) * time.Second)
+	created := start.Add(-time.Duration(5+id%25) * time.Second)
+	status, conclusion := statusCompleted, statusSuccess
+	if id%13 == 0 {
+		conclusion = conclusionFailure
+	}
+	if i == 0 {
+		status = statusRunning
+		conclusion = ""
+		end = time.Time{}
+	}
+	return record{
+		Run: run{
+			ID:         id,
+			Name:       []string{"Build and test", "Release"}[i%2],
+			Workflow:   id%2 + 1,
+			Attempt:    1,
+			Created:    created,
+			Updated:    end,
+			Status:     status,
+			Conclusion: conclusion,
+		},
+		Jobs: []job{
+			{
 				ID:         id,
-				Name:       []string{"Build and test", "Release"}[i%2],
-				Workflow:   id%2 + 1,
-				Attempt:    1,
+				Name:       "build",
+				Labels:     []string{"ubuntu-latest"},
 				Created:    created,
-				Updated:    end,
+				Started:    start,
+				Completed:  end,
 				Status:     status,
 				Conclusion: conclusion,
 			},
-			Jobs: []job{
-				{
-					ID:         id,
-					Name:       "build",
-					Labels:     []string{"ubuntu-latest"},
-					Created:    created,
-					Started:    start,
-					Completed:  end,
-					Status:     status,
-					Conclusion: conclusion,
-				},
-			},
-		}
+		},
 	}
-	return data
 }
 
 func (a *app) observe(ctx context.Context, repo, token string, now time.Time, i int, item *observation) {
@@ -360,4 +365,28 @@ func (a *app) observe(ctx context.Context, repo, token string, now time.Time, i 
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	item.report, item.err = cc.poll(poll, &item.api, now)
+	if item.err == nil && item.report.Backfill == 0 && item.api.remaining > 0 {
+		if err := cc.archive.advance(poll, a.db, repo, &item.api, now); err != nil {
+			log.Printf("history import deferred for %s (%T)", repo, err)
+		}
+	}
+}
+
+// The UI needs only the latest health flags. Keep the full observation series
+// available to API clients and the Prometheus exporter.
+func (d dashboard) latestHealth() []point {
+	latest := make(map[string]point, len(d.Repos))
+	for _, p := range d.Points {
+		latest[p.Repo] = p
+	}
+	result := make([]point, 0, len(latest))
+	for _, name := range d.Repos {
+		p, ok := latest[name]
+		if !ok {
+			continue
+		}
+		p.Metrics = map[string]float64{"stale": p.Metrics["stale"], "backfill": p.Metrics["backfill"]}
+		result = append(result, p)
+	}
+	return result
 }

@@ -1,0 +1,126 @@
+.trendIntro {
+  color: #596479;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.trendIntro b {
+  color: #191f31;
+}
+.trendGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.card.trendCard {
+  padding: 20px 22px 16px;
+  color: #191f31;
+}
+.trendCard.green {
+  --tone: #118363;
+}
+.trendCard h2 svg {
+  color: var(--tone);
+}
+.trendCard .space {
+  margin: 11px 0 4px;
+  gap: 4px;
+}
+.trendCard strong {
+  font-size: clamp(23px, 2.1vw, 32px);
+  font-weight: 650;
+  letter-spacing: -1px;
+}
+.trendChange {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #f1f4f8;
+  color: #596479;
+  font-size: 12px;
+  padding: 4px 8px;
+  font-weight: 575;
+  border-radius: 6px;
+}
+.trendChange.better {
+  color: #086850;
+  background: #e1f8f0;
+}
+.trendChange.worse {
+  color: #ad353d;
+  background: #ffeff0;
+}
+.trendArea {
+  color: #596479;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 28px;
+}
+.trendPlot,
+.trendDates {
+  margin-left: 58px;
+  margin-right: 4px;
+}
+.trendPlot {
+  height: 112px;
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y;
+  color: var(--tone);
+}
+.trendPlot svg {
+  position: absolute;
+  overflow: visible;
+}
+.trendTick {
+  position: absolute;
+  width: 100%;
+  border-bottom: 1px dashed var(--line);
+}
+.trendTick span {
+  position: absolute;
+  text-align: right;
+  right: calc(100% + 9px);
+  transform: translateY(-50%);
+  color: #596479;
+  white-space: nowrap;
+}
+.trendCursor {
+  position: absolute;
+  height: 100%;
+  border-left: 1px dashed #67748b;
+}
+.trendDot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  border: 1px solid white;
+  border-radius: 50%;
+}
+.trendDates {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.trendDetail {
+  display: block;
+  text-align: center;
+  margin-top: 15px;
+  color: inherit;
+}
+.trendCard .trendBlank {
+  padding: 80px 0;
+}
+@media (max-width: 770px) {
+  .trendGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .card.trendCard {
+    padding: 16px 14px;
+  }
+  .trendDetail {
+    font-size: 11px;
+  }
+}

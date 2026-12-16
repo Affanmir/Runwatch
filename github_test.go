@@ -58,6 +58,13 @@ func TestPoll(t *testing.T) {
 			t.Fatalf("%+v %v", report, err)
 		}
 	}
+	if state.archive.rescan {
+		t.Fatal("scheduled an unnecessary recovery scan")
+	}
+	next := client{base: server.URL + "/repos/org/repo/actions/runs", token: "test", remaining: 30}
+	if _, err := state.poll(t.Context(), &next, now.Add(10*time.Minute)); err != nil || !state.archive.rescan {
+		t.Fatal("recovery did not schedule an import", err)
+	}
 	if pages != 2 {
 		t.Fatal("did not cache completed attempt")
 	}

@@ -25,6 +25,8 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
+import { Trends } from './Trends';
+import { trendHours, periodLabel } from './periods';
 import { Activity } from './Charts';
 import { AlertSettings } from './Settings';
 import {
@@ -35,13 +37,9 @@ import {
   seconds,
   human,
   relative,
-  metricBins,
-  metricLabel,
-  metricValue,
   number,
   type Dashboard,
   type Run,
-  type Point,
 } from './data';
 import './style.css';
 
@@ -163,104 +161,13 @@ function RunTable({ runs, preview = false }: { runs: Run[]; preview?: boolean })
   );
 }
 
-function MetricHistory({ points, start, end }: { points: Point[]; start: number; end: number }) {
-  const [key, setKey] = useState('queued');
-  const [hover, setHover] = useState<{ repo: string; column: number }>();
-  const keys = [...new Set(points.flatMap((p) => Object.keys(p.metrics)))];
-  const names = [...new Set(points.map((p) => p.repo))];
-  const metric = keys.includes(key) ? key : keys[0];
-  const top = Math.max(0, ...points.map((p) => p.metrics[metric] || 0)) || 1;
-  const time = (at: number) =>
-    new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  return (
-    <>
-      <section className="card">
-        <div className="sectionHead space">
-          <div>
-            <h2>Collection history</h2>
-            <small>Peak per interval · Blank intervals have no samples</small>
-          </div>
-          {keys.length > 0 && (
-            <select value={metric} aria-label="History metric" onChange={(e) => setKey(e.target.value)}>
-              {keys.map((k) => (
-                <option key={k} value={k}>
-                  {metricLabel(k)}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        {names.map((name) => {
-          const rows = points.filter((p) => p.repo === name && Number.isFinite(p.metrics[metric]));
-          const series = metricBins(rows, metric, start, end);
-          const current = hover?.repo === name ? series[hover.column] : undefined;
-          const label = (b: (typeof series)[number]) =>
-            time(b.start) +
-            ' – ' +
-            time(b.end) +
-            ' · ' +
-            (b.samples ? metricValue(metric, b.peak) : 'No samples');
-          return (
-            <div key={name} className="history">
-              <div className="space">
-                <b>{name}</b>
-                <small>{rows.length} samples</small>
-              </div>
-              <div className="samples" onMouseLeave={() => setHover(undefined)}>
-                {series.map((b, i) => (
-                  <button
-                    key={i}
-                    aria-label={label(b)}
-                    onClick={() => setHover({ repo: name, column: i })}
-                    onMouseEnter={() => setHover({ repo: name, column: i })}
-                    onFocus={() => setHover({ repo: name, column: i })}
-                    onBlur={() => setHover(undefined)}
-                  >
-                    {b.samples > 0 && <span style={{ height: Math.max(4, (100 * b.peak) / top) + '%' }} />}
-                  </button>
-                ))}
-              </div>
-              <div className="space">
-                <small>{time(start)}</small>
-                <small>
-                  {current
-                    ? label(current)
-                    : rows.length
-                      ? 'Last sample · ' + metricValue(metric, rows.at(-1)!.metrics[metric])
-                      : 'No samples'}
-                </small>
-                <small>{time(end)}</small>
-              </div>
-            </div>
-          );
-        })}
-        {!points.length && <div className="empty">No samples for this period</div>}
-      </section>
-      {names.map((name) => (
-        <div className="card" key={name}>
-          <div className="sectionHead">
-            <h2>{name}</h2>
-          </div>
-          <div className="signals">
-            {Object.entries(points.filter((p) => p.repo === name).at(-1)!.metrics).map(([k, v]) => (
-              <div key={k}>
-                <small>{metricLabel(k)}</small>
-                <b>{metricValue(k, v)}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-}
-
 function App() {
   const [raw, setRaw] = useState<Dashboard>(),
     [error, setError] = useState<Error>(),
     [loading, setLoading] = useState(false);
   const [repo, setRepo] = useState(''),
     [hours, setHours] = useState(24),
+    [metricHours, setMetricHours] = useState(24),
     [hash, setHash] = useState(location.hash),
     [open, setOpen] = useState(false);
   const [end, setEnd] = useState(Date.now());
@@ -321,9 +228,7 @@ function App() {
   const runs = (raw?.runs || [])
     .filter((r) => match(r) && Date.parse(r.created) >= start && Date.parse(r.created) <= end)
     .sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
-  const points = (raw?.points || []).filter(
-    (p) => match(p) && Date.parse(p.at) >= start && Date.parse(p.at) <= end,
-  );
+  const metrics = page === 'metrics';
   const findings = (raw?.findings || []).filter(available);
   const errors = Object.entries(raw?.errors || {}).filter(([name, e]) => e && match({ repo: name }));
   const service = stale ? 'unknown' : raw?.service || 'unknown';
@@ -423,12 +328,12 @@ function App() {
                     <CalendarDays size={15} />
                     <select
                       aria-label="Time range"
-                      value={hours}
-                      onChange={(e) => setHours(+e.target.value)}
+                      value={metrics ? metricHours : hours}
+                      onChange={(e) => (metrics ? setMetricHours : setHours)(+e.target.value)}
                     >
-                      {[1, 6, 12, 24].map((v) => (
+                      {(metrics ? trendHours : [1, 6, 12, 24]).map((v) => (
                         <option value={v} key={v}>
-                          Last {v} hour{v === 1 ? '' : 's'}
+                          Last {periodLabel(v)}
                         </option>
                       ))}
                     </select>
@@ -461,7 +366,7 @@ function App() {
                 ' · Live workload and findings unavailable.'}
             </div>
           ))}
-          {pending > 0 && !settings && (
+          {pending > 0 && !settings && !metrics && (
             <div role="status" className="sampling">
               <Info size={16} />
               <span>
@@ -494,7 +399,15 @@ function App() {
             </>
           )}
           {raw && page === 'runs' && <RunTable runs={runs} />}
-          {raw && page === 'metrics' && <MetricHistory points={points} start={start} end={end} />}
+          {raw && metrics && (
+            <Trends
+              key={repo + ':' + metricHours}
+              repo={repo}
+              hours={metricHours}
+              refreshAt={end}
+              onAccessError={onAccessError}
+            />
+          )}
           {raw && page === 'pools' && (
             <>
               <section className="card">

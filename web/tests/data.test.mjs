@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bins, summarise, seconds, metricBins, metricValue } from '../src/data.ts';
+import { bins, summarise, seconds, percent, metricValue } from '../src/data.ts';
 const run = (when, conclusion, duration = 60) => ({
   created: new Date(when).toISOString(),
   conclusion,
@@ -53,25 +53,15 @@ test('successful retries affect the pass rate but not first-attempt duration', (
   assert.equal(stats.rate, '100%');
   assert.equal(stats.duration, '15s');
 });
-test('history covers the full selected window, retaining gaps, zero readings and peak values', () => {
-  const hour = 3600000;
-  const point = (t, n) => ({ at: new Date(t).toISOString(), metrics: { queued: n } });
-  const rows = [point(-1, 3), point(0, 9), point(hour, 0), point(24 * hour + 1, 100)];
-  for (let i = 0; i <= 180; i++) rows.push(point(21 * hour + i * 60000, i));
-  const series = metricBins(rows, 'queued', 0, 24 * hour);
-  assert.equal(series.length, 48);
-  assert.equal(series[0].peak, 9);
-  assert.equal(series[1].samples, 0);
-  assert.equal(series[2].samples, 1);
-  assert.equal(series[2].peak, 0);
-  assert.equal(series[47].peak, 180);
-  assert.equal(
-    series.reduce((a, b) => a + b.samples, 0),
-    183,
-  );
-  assert.equal(metricBins(rows, 'wait', 0, hour).length, 30);
-});
 test('runner duration metrics are displayed with time units', () => {
   for (const key of ['longest', 'arc_startup_seconds', 'arc_execution_seconds'])
     assert.equal(metricValue(key, 70), '1m 10s');
+});
+test('small measured changes are distinct from zero and perfect results', () => {
+  assert.equal(percent(100 * 2173 / 2174), '>99.9%');
+  assert.equal(percent(0.01), '<0.1%');
+  assert.equal(percent(100), '100%');
+  assert.equal(percent(0), '0%');
+  assert.equal(seconds(0.0001), '<1ms');
+  assert.equal(seconds(0), '0s');
 });
