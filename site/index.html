@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runwatch · GitHub Actions and runner monitoring</title>
+  <meta name="description" content="Monitor GitHub Actions queues, runner execution and workflow duration in one self-hosted dashboard. Try Runwatch locally with Docker Compose and sample workflows.">
+  <meta property="og:title" content="Runwatch · Where did your CI time go?">
+  <meta property="og:description" content="Compare queue times and execution times, spot slowdowns and catch stuck GitHub Actions jobs.">
+  <meta property="og:image" content="https://affanmir.github.io/Runwatch/overview.jpg">
+  <meta property="og:image:alt" content="Runwatch dashboard showing workflow activity and runner workload for sample repositories">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="./" aria-label="Runwatch home">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <rect width="34" height="34" rx="9" fill="currentColor"/>
+        <path d="M5 17h6l3-10 6 20 3-10h6" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+      </svg>
+      Runwatch
+    </a>
+    <nav aria-label="Main">
+      <a href="https://github.com/Affanmir/Runwatch/blob/main/README.md">Docs</a>
+      <a href="https://github.com/Affanmir/Runwatch/releases">Releases</a>
+      <a href="https://github.com/Affanmir/Runwatch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap">
+        <p class="eyebrow">GitHub Actions monitoring</p>
+        <h1 id="headline">Where did your <em>CI time</em> go?</h1>
+        <p class="intro">See how long jobs wait for a runner, how long they take to execute and which workflows are slowing down.</p>
+        <div class="actions">
+          <a class="primary" href="#quickstart">Try it with Docker <span aria-hidden="true">↓</span></a>
+          <a class="secondary" href="https://github.com/Affanmir/Runwatch/blob/main/charts/runwatch/README.md">Explore the Helm chart <span aria-hidden="true">↗</span></a>
+        </div>
+        <figure>
+          <a class="preview" href="overview.jpg" aria-label="Open the Runwatch demo dashboard screenshot at full size">
+            <img width="1280" height="720" src="overview.jpg" alt="Runwatch overview with success rate, failed runs, average duration, workflow activity and runner workload" fetchpriority="high">
+          </a>
+          <figcaption>Sample workflows · <a href="overview.jpg">View full size</a></figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="features wrap" aria-label="What Runwatch measures">
+      <article>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 7h20M3 15h11M3 23h8"/><circle cx="23" cy="21" r="7"/><path d="M23 17v4l3 1"/></svg>
+        <h2>Spot queue pressure</h2>
+        <p>Compare queue depth, oldest wait and running jobs by pool. Connect ARC metrics to see capacity and startup time.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4v24h24M9 20l6-7 5 4 8-10m-7 0h7v7"/></svg>
+        <h2>Catch slowdowns</h2>
+        <p>Compare the latest five successful timings with the previous fifteen. Follow a finding back to the run in GitHub.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 13a9 9 0 0 1 18 0v5l3 5H4l3-5zM13 27a4 4 0 0 0 6 0M16 2v2"/></svg>
+        <h2>Choose when to alert</h2>
+        <p>Set thresholds for failures, stuck workflows or long waits. Keep alerts on the dashboard or send them to Google Chat or a webhook.</p>
+      </article>
+    </section>
+    <section class="start" id="quickstart" aria-labelledby="start-title">
+      <div class="wrap">
+        <div>
+          <p class="eyebrow">Local quickstart</p>
+          <h2 id="start-title">Try the demo</h2>
+          <p>Use Git, Docker Compose and a Bash or Zsh terminal. The demo starts Runwatch and PostgreSQL with synthetic data. No GitHub credentials needed.</p>
+          <p>Choose two different passwords of at least 16 characters. Save both for restarts. Input stays hidden.</p>
+          <p>Open <a href="http://127.0.0.1:17891">127.0.0.1:17891</a> and sign in as <code>admin</code> with the dashboard password.</p>
+        </div>
+        <div class="terminal">
+          <h3>Start the demo</h3>
+          <pre tabindex="0" aria-label="Start the demo commands"><code>git clone https://github.com/Affanmir/Runwatch.git
+cd Runwatch
+{
+  echo "Database password"
+  read -rs RUNWATCH_DB_PASSWORD
+  echo "Dashboard password"
+  read -rs RUNWATCH_ADMIN_PASSWORD
+  export RUNWATCH_DB_PASSWORD RUNWATCH_ADMIN_PASSWORD
+  docker compose -p runwatch-demo up --build -d
+}</code></pre>
+          <h3>Stop and keep history</h3>
+          <pre tabindex="0" aria-label="Stop the demo command"><code>docker compose -p runwatch-demo down</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="https://github.com/Affanmir/Runwatch/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/Affanmir/Runwatch/actions/workflows/ci.yml">CI checks</a>
+    <a href="https://github.com/Affanmir/Runwatch/blob/main/CONTRIBUTING.md">Contribute</a>
+    <a href="https://github.com/Affanmir/Runwatch/issues">Issues</a>
+  </footer>
+</body>
+</html>

@@ -10,3 +10,4 @@ coverage.out
 /runwatch-*.tgz
 *.log
 values.local.yaml
+coverage.xml

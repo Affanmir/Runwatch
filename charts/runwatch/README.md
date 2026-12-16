@@ -49,3 +49,15 @@ The deployment name follows the Helm release name. Check `/livez` for HTTP avail
 With Google Cloud Managed Service for Prometheus installed, set `monitoring.enabled: true` and configure a separate `metricsSecret`. The PodMonitoring resource uses the `metrics` user and reads only the scraper password. Verify the collector can read that Secret, internal HTTP scraping is permitted and the reported job matches the release name. Set `monitoring.alerts: true` to render optional Rules for data gaps, unfinished history and workflow health. Check the existing alert routing before enabling. The chart installs no receiver.
 
 Disable the release to remove the workload and chart-managed monitoring resources on the next Helm upgrade. The existing Secrets and database remain.
+
+## Versioned packages
+
+Use a chart archive from [GitHub Releases](https://github.com/Affanmir/Runwatch/releases), or add the Helm repository hosted on GitHub Pages.
+
+```sh
+helm repo add runwatch https://affanmir.github.io/Runwatch/charts
+helm repo update runwatch
+helm show values runwatch/runwatch
+```
+
+[Preview the dashboard](../../docs/images/overview.jpg) · [Configure alerts](../../docs/operations.md#notifications)

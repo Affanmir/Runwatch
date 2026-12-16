@@ -22,6 +22,9 @@ jobs:
           --health-interval 3s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -40,12 +43,45 @@ jobs:
         env:
           RUNWATCH_TEST_DATABASE_URL: postgresql://runwatch@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/runwatch_test?sslmode=disable
           PGPASSWORD: ephemeral-${{ github.run_id }}
-        run: go vet ./... && go test -race -count=1 -cover ./...
+        run: |
+          go vet ./...
+          go test -race -count=1 -coverprofile=coverage.out ./...
+      - name: Summarize Go statement coverage
+        shell: bash
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $NF}')
+          test -n "$total"
+          printf '## Go coverage\n\n**%s** of statements covered by the race-enabled test suite, including PostgreSQL tests.\n\n' "$total" >> "$GITHUB_STEP_SUMMARY"
+      - name: Convert Go coverage for pull requests
+        if: github.event_name == 'pull_request'
+        run: go run github.com/boumenot/gocover-cobertura@v1.4.0 < coverage.out > coverage.xml
+      - name: Report coverage of changed Go lines
+        if: github.event_name == 'pull_request'
+        uses: Affanmir/diff-cover-action@4f48ad4fda2b9ab6df00069551c4f03182faea81 # v2.2.0
+        with:
+          coverage-files: coverage.xml
+          compare-branch: ${{ github.event.pull_request.base.sha }}
+          summary-title: Changed Go lines
+          post-comment: 'false'
+          create-annotations: 'false'
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate demo and GitHub App Compose configurations
+        env:
+          RUNWATCH_ADMIN_PASSWORD: admin-config-check
+          RUNWATCH_DB_PASSWORD: database-config-check
+          GITHUB_APP_ID: '1234'
+          GITHUB_INSTALLATION_ID: '5678'
+          GITHUB_APP_KEY_FILE: /tmp/example.pem
+          REPOSITORIES: example/backend
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.github.yaml config --quiet
       - uses: azure/setup-helm@v5
         with:
           version: v3.17.3
