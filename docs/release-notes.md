@@ -1,12 +1,17 @@
-Runwatch 1.1.0 adds [Google IAP single sign-on](https://github.com/Affanmir/Runwatch/blob/v1.1.0/docs/operations.md#google-iap-single-sign-on) for dashboards behind a global Google Cloud backend service. Basic authentication remains the default for existing installations.
+Runwatch 1.2.0 replaces the Metrics table with [four interactive CI health charts](https://github.com/Affanmir/Runwatch/blob/v1.2.0/docs/operations.md#ci-health-trends).
 
-- Enable IAP with a backend-specific audience. Dashboard access is read-only by default. Grant alert administration to specific email addresses.
-- Expired sessions stop polling and offer a manual reload. Prometheus keeps a separate credential.
-- Upgrade the chart and image together. Remove the dashboard password mount when enabling IAP.
+![Two weeks of synthetic CI health data](https://raw.githubusercontent.com/Affanmir/Runwatch/v1.2.0/docs/images/metrics.jpg)
 
-- **Try it locally** with the [Docker Compose demo](https://github.com/Affanmir/Runwatch#try-it-locally).
-- **Use a prebuilt image** by downloading the Linux archive for your platform and loading it with `docker load -i <archive.tar.gz>`. Check the release manifest for the registry reference and digest.
-- **Install with Helm** using the chart archive and the [chart guide](https://github.com/Affanmir/Runwatch/tree/main/charts/runwatch). The chart defaults to disabled and requires an existing PostgreSQL database and secrets.
-- **Check integrity** by downloading the packages and running `sha256sum -c SHA256SUMS` in the download directory.
+- Compare workflow pass rate, workflow duration, job pickup time and job runtime with the preceding period. Choose one repository or all repositories and a window of 1 hour, 6 hours, 24 hours, 7 days or 14 days.
+- Inspect individual intervals by pointer, touch or keyboard. Missing measurements appear as gaps. Comparisons pause or show an estimate when coverage is incomplete.
+- Import up to 28 days of GitHub history gradually using spare request capacity. GitHub lists the latest attempt per run. Earlier attempts are included when observed live. History imports do not trigger alerts.
 
-The release includes functional checks for the application, persistence, container startup and chart rendering. These checks do not certify an image for use in a particular environment.
+### Upgrade
+
+Use PostgreSQL 14 or newer. Runwatch creates the history tracking table on startup. Upgrade the chart and image together. Existing IAP, dashboard, alert and Prometheus settings carry over. Larger repositories may take days to fill in job timings.
+
+### Packages
+
+- [Start the Docker Compose demo](https://github.com/Affanmir/Runwatch/tree/v1.2.0#try-it-locally) or pull `ghcr.io/affanmir/runwatch:1.2.0` for Linux AMD64 or ARM64.
+- [Install the Helm chart](https://github.com/Affanmir/Runwatch/tree/v1.2.0/charts/runwatch) with an image digest from the release manifest. The chart defaults to disabled and requires PostgreSQL and existing secrets.
+- Download the archives and manifest alongside `SHA256SUMS` and run `shasum -a 256 -c SHA256SUMS` in the download directory to verify them.
