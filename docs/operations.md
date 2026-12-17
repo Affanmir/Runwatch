@@ -110,3 +110,24 @@ Rules use a greater-than-or-equal threshold per selected repository. Any reposit
 Set `WEBHOOK_TARGETS` in the process environment from a trusted secret store as a JSON object mapping public aliases to operator-approved HTTPS URLs. No destination URL is accepted from the browser. Google Chat requires a Chat endpoint and receives a text payload. Generic webhooks receive JSON. Receivers may see a repository name, rule name, metric, threshold and observed value. Only use approved recipients. The test button makes a real request to the chosen endpoint. For isolated tests use `LOCAL_CAPTURE=true` and a mock receiver on `http://127.0.0.1:17892/capture`. This mode excludes external targets.
 
 Use `/livez` for liveness, `/readyz` for recent database and collection health, `/metrics` for Prometheus, and `/api/dashboard` for current JSON. The UI refreshes every 30 seconds. Alert on exporter absence separately because a stopped process cannot deliver its own notification.
+
+### Per-job Google Chat alerts
+
+To receive a link to each job that exceeds a limit, create a dedicated incoming Google Chat webhook. Store the URL under an alias such as `oncall` in `WEBHOOK_TARGETS`. Keep the URL out of Git, command arguments and logs. Give dashboard administrators access only to destinations they may use. Set `JOB_ALERTS_JSON` to a JSON object like this and restart Runwatch.
+
+```json
+{
+  "target": "oncall",
+  "queueSeconds": 600,
+  "runtimeSeconds": 2700,
+  "pools": ["linux", "build"],
+  "overrides": {"build": {"queueSeconds": 1200, "runtimeSeconds": 3600}}
+}
+```
+
+Register custom labels such as `linux,build` in `RUNNER_POOLS`. Omit `pools` to include every pool, including `github` and `other`. Each override must supply both positive limits. Omit `JOB_ALERTS_JSON` to disable this feature. Demo mode ignores it. These settings are independent of dashboard rules.
+
+- A job must still be queued or running at a fresh poll. For queued jobs, age starts at GitHub job creation and may include earlier dependency or approval time. Running time starts at job start. A job that finishes between polls can be missed. History imports never send alerts.
+- Messages include the repository, pool, sanitized job name, job link, age, limit and UTC observation time. Choose a space whose members can see those details.
+- PostgreSQL remembers each repository, job ID and phase for 30 days across restarts. A single job can alert once in each phase. A rerun with a new job ID is independent. Runwatch attempts at most eight sends per poll, most overdue first, with at least one second between sends. Watch logs for delivery failures.
+- To avoid duplicates, a claim precedes delivery. Only an explicit HTTP 429 allows a retry after five minutes if the breach is still active. A crash, timeout or other error can lose a notification. For webhook rotation, update the secret and restart the process.

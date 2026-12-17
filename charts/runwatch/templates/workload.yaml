@@ -7,6 +7,7 @@ data:
   enabled: "false"
 {{- else }}
 {{- include "runwatch.validate" .Values }}
+{{- include "runwatch.validateJobAlerts" .Values }}
 {{- $app := eq .Values.source "app" }}
 {{- $iap := .Values.iap.enabled }}
 {{- $appFiles := or (not $iap) $app .Values.databaseCA }}
@@ -112,6 +113,10 @@ spec:
               value: {{ join "," .Values.arcMetricsUrls | quote }}
             - name: GITHUB_STATUS_ENABLED
               value: {{ .Values.githubStatusEnabled | quote }}
+            {{- with .Values.jobAlerts }}
+            - name: JOB_ALERTS_JSON
+              value: {{ . | mustToJson | quote }}
+            {{- end }}
             {{- with .Values.webhookSecret }}
             - name: WEBHOOK_TARGETS
               valueFrom:

@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "definitions": {
+    "seconds": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "pool": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    "limits": {
+      "type": "object",
+      "required": ["queueSeconds", "runtimeSeconds"],
+      "additionalProperties": false,
+      "properties": {
+        "queueSeconds": {"$ref": "#/definitions/seconds"},
+        "runtimeSeconds": {"$ref": "#/definitions/seconds"}
+      }
+    }
+  },
+  "properties": {
+    "jobAlerts": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{"maxProperties": 0}, {"required": ["target", "queueSeconds", "runtimeSeconds"]}],
+      "properties": {
+        "target": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+        "queueSeconds": {"$ref": "#/definitions/seconds"},
+        "runtimeSeconds": {"$ref": "#/definitions/seconds"},
+        "pools": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/pool"}},
+        "overrides": {"type": "object", "additionalProperties": {"$ref": "#/definitions/limits"}}
+      }
+    }
+  }
+}

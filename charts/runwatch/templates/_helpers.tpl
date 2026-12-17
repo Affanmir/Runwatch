@@ -54,3 +54,19 @@ app.kubernetes.io/name: runwatch
   {{- end }}
 {{- end }}
 {{- end }}
+
+{{- define "runwatch.validateJobAlerts" -}}
+{{- if .jobAlerts }}
+  {{- if or (ne .source "app") (empty .webhookSecret) }}
+    {{- fail "jobAlerts requires app mode and webhookSecret" }}
+  {{- end }}
+  {{- $known := concat .runnerPools (list "github" "other") }}
+  {{- $selected := default $known .jobAlerts.pools }}
+  {{- range $selected }}
+    {{- if not (has . $known) }}{{ fail "unknown pool in jobAlerts" }}{{ end }}
+  {{- end }}
+  {{- range $name, $_ := .jobAlerts.overrides }}
+    {{- if not (has $name $selected) }}{{ fail "jobAlerts override must name a selected pool" }}{{ end }}
+  {{- end }}
+{{- end }}
+{{- end }}

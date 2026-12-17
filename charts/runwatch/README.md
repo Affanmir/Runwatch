@@ -80,3 +80,18 @@ helm show values runwatch/runwatch
 ```
 
 [Preview the dashboard](../../docs/images/overview.jpg) · [Configure alerts](../../docs/operations.md#notifications)
+
+## Optional per-job Google Chat alerts
+
+In app mode, add these values to the installation above. Supply an existing Secret with a `targets` key whose JSON map contains the `oncall` alias and the corresponding Google Chat incoming webhook URL. Keep the URL outside values files.
+
+```yaml
+webhookSecret: runwatch-webhooks
+jobAlerts:
+  target: oncall
+  pools: [linux]
+  queueSeconds: 600
+  runtimeSeconds: 2700
+```
+
+Use `jobAlerts: {}` to disable these notifications. See [per-pool overrides and delivery behavior](https://github.com/Affanmir/Runwatch/blob/main/docs/operations.md#per-job-google-chat-alerts).
