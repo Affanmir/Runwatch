@@ -35,6 +35,7 @@ type app struct {
 	repos      []string
 	mode       string
 	collectors map[string]*collector
+	jobAlerts  jobAlertConfig
 	mu         sync.RWMutex
 	view       dashboard
 }
@@ -237,6 +238,7 @@ func (a *app) refresh(ctx context.Context) error {
 	}
 	wg.Wait()
 	metrics := map[string]map[string]float64{}
+	var breaches []jobBreach
 	for i, repo := range a.repos {
 		item := items[i]
 		records := a.collectors[repo].records
@@ -248,6 +250,7 @@ func (a *app) refresh(ctx context.Context) error {
 			records = nil
 		} else {
 			values = d.add(repo, item.report, records)
+			breaches = a.jobAlerts.collect(breaches, repo, records, now)
 			if item.report.Gaps > 0 {
 				d.Errors[repo] = fmt.Sprintf("Incomplete job data · %d affected", item.report.Gaps)
 			}
@@ -285,7 +288,8 @@ func (a *app) refresh(ctx context.Context) error {
 	d.Points = points
 	d.Updated = now
 	a.publish(d)
-	return evaluateAlerts(ctx, a.db, metrics)
+	aggregateErr := evaluateAlerts(ctx, a.db, metrics)
+	return errors.Join(aggregateErr, newAlertService(a.db).deliverJobs(ctx, a.jobAlerts, breaches))
 }
 
 func demoData(at time.Time, index int) map[int64]record {

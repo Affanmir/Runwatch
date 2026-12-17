@@ -28,6 +28,7 @@ const (
 	enabledValue = "true"
 	timedOut     = "timed_out"
 	googleChat   = "google_chat"
+	httpsScheme  = "https"
 )
 
 func alertMetrics() []string {
@@ -94,6 +95,14 @@ func initAlerts(ctx context.Context, db *pgxpool.Pool) error {
   started_at timestamptz NOT NULL DEFAULT now(),
   retry_at timestamptz,
   UNIQUE (rule_id, repo)
+ );
+ CREATE TABLE IF NOT EXISTS job_alert_deliveries (
+  repo text NOT NULL,
+  job_id bigint NOT NULL,
+  phase text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  retry_at timestamptz,
+  PRIMARY KEY (repo, job_id, phase)
  );`)
 	return err
 }
@@ -121,7 +130,7 @@ func alertTargets() map[string]string {
 		}
 		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 		ip := net.ParseIP(host)
-		if u.Scheme != "https" || host == "localhost" || strings.HasSuffix(host, ".localhost") ||
+		if u.Scheme != httpsScheme || host == "localhost" || strings.HasSuffix(host, ".localhost") ||
 			ip != nil && (!ip.IsGlobalUnicast() || ip.IsPrivate()) {
 			continue
 		}
@@ -170,25 +179,30 @@ func (s alertService) postAlert(ctx context.Context, endpoint, kind string, msg 
 		}
 		payload = map[string]string{"text": text}
 	}
+	status, code := s.postPayload(ctx, endpoint, payload)
+	return status, code >= 200 && code < 300
+}
+
+func (s alertService) postPayload(ctx context.Context, endpoint string, payload any) (string, int) {
 	body, err := json.Marshal(payload)
 	if err != nil || endpoint == "" {
-		return "Unavailable", false
+		return "Unavailable", 0
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return "Unavailable", false
+		return "Unavailable", 0
 	}
 	req.Header.Set("Content-Type", "application/json")
 	response, err := s.client.Do(req)
 	// Transport errors can contain the full URL, including webhook secrets.
 	if err != nil {
-		return "Delivery failed", false
+		return "Delivery failed", 0
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Sprintf("Failed (HTTP %d)", response.StatusCode), false
+		return fmt.Sprintf("Failed (HTTP %d)", response.StatusCode), response.StatusCode
 	}
-	return "Delivered", true
+	return "Delivered", response.StatusCode
 }
 
 func (s alertService) sendAlert(ctx context.Context, d alertDestination, msg alertNotification) (bool, error) {

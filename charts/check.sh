@@ -85,4 +85,17 @@ test "$(yq '.volumes[0].projected.sources[].secret.items[].key' <<<"$iap_pod" | 
 iap_demo=$(render "${common[@]}" "${iap[@]}" --set source=demo,databaseCA=false)
 yq -e '.spec.template.spec.volumes == null and .spec.template.spec.containers[0].volumeMounts == null' <<<"$iap_demo" >/dev/null
 yq -e '.spec.template.spec.containers[0].env[] | select(.name == "IAP_ADMIN_EMAILS") | .value == ""' <<<"$iap_demo" >/dev/null
+jobs=(--set 'jobAlerts.target=ops,jobAlerts.queueSeconds=600,jobAlerts.runtimeSeconds=3000,jobAlerts.pools[0]=linux')
+reject "${app[@]}" "${jobs[@]}" --set webhookSecret=
+reject "${app[@]}" "${jobs[@]}" --set source=demo
+reject "${app[@]}" "${jobs[@]}" --set jobAlerts.queueSeconds=0
+reject "${app[@]}" "${jobs[@]}" --set jobAlerts.target=https://example.org
+reject "${app[@]}" "${jobs[@]}" --set jobAlerts.overrides.linux.runtimeSeconds=100
+reject "${app[@]}" "${jobs[@]}" --set jobAlerts.pools[0]=unknown
+reject "${app[@]}" "${jobs[@]}" --set jobAlerts.overrides.other.queueSeconds=20,jobAlerts.overrides.other.runtimeSeconds=40
+yq -e '.JOB_ALERTS_JSON == null' <<<"$iap_env" >/dev/null
+job_config=$(render "${app[@]}" "${iap[@]}" "${jobs[@]}" \
+  --set jobAlerts.overrides.linux.queueSeconds=300,jobAlerts.overrides.linux.runtimeSeconds=900 |
+  yq 'select(.kind=="Deployment") | .spec.template.spec.containers[0].env[] | select(.name=="JOB_ALERTS_JSON") | .value')
+yq -e '.target=="ops" and .queueSeconds==600 and .runtimeSeconds==3000 and .overrides.linux.runtimeSeconds==900' <<<"$job_config" >/dev/null
 echo 'Runwatch chart tests passed'

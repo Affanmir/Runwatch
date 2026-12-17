@@ -174,6 +174,10 @@ func serve() error {
 	if err := validateConfig(repos); err != nil {
 		return err
 	}
+	jobAlerts, err := parseJobAlerts(mode)
+	if err != nil {
+		return err
+	}
 	if os.Getenv("DATABASE_URL") == "" {
 		return errors.New("set DATABASE_URL")
 	}
@@ -185,7 +189,7 @@ func serve() error {
 	if err = migrate(ctx, db); err != nil {
 		return errors.New("database bootstrap failed, check connectivity and schema permissions")
 	}
-	a := &app{db: db, mode: mode, repos: repos}
+	a := &app{db: db, mode: mode, repos: repos, jobAlerts: jobAlerts}
 	if err = a.load(ctx); err != nil {
 		return errors.New("cannot load database history")
 	}

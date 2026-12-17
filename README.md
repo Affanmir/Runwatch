@@ -52,7 +52,7 @@ flowchart LR
     R -.-> W[Google Chat or webhook]
 ```
 
-One Go process serves the React dashboard and evaluates alerts. [Connect a read-only GitHub App](docs/operations.md#collect-real-workflows) to monitor your repositories. Optional Actions Runner Controller metrics add runner capacity and startup time.
+One Go process serves the React dashboard and evaluates alerts. [Connect a read-only GitHub App](docs/operations.md#collect-real-workflows) to monitor your repositories. Enable [per-job Google Chat alerts](docs/operations.md#per-job-google-chat-alerts) for slow pickup or long-running jobs. Optional Actions Runner Controller metrics add runner capacity and startup time.
 
 <details>
 <summary><strong>Example alert</strong> · Flag jobs waiting at least five minutes</summary>

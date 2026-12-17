@@ -38,3 +38,6 @@ service:
 monitoring:
   enabled: false
   alerts: false
+
+# Optional per-job notifications. Use a target alias, never a URL.
+jobAlerts: {}
